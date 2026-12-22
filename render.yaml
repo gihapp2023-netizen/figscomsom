@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: figscomsom
+    runtime: python
+    buildCommand: ""
+    startCommand: python3 app.py
+    envVars:
+      - key: BASE_URL
+        value: https://figscomsom.com.br
+      - key: MP_ACCESS_TOKEN
+        sync: false
+      - key: CANAL_400
+        sync: false
+      - key: CANAL_1000
+        sync: false
+      - key: CANAL_5000
+        sync: false
