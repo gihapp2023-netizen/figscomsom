@@ -3,7 +3,7 @@
 #   MP_ACCESS_TOKEN   token de produção do Mercado Pago (nunca no código)
 #   BASE_URL          https://seu-dominio.com.br
 #   CANAL_400 / CANAL_1000 / CANAL_5000  links dos canais do WhatsApp
-import json, os, secrets, sqlite3, urllib.request
+import json, os, secrets, sqlite3, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -22,8 +22,11 @@ def mp(method, path, body=None):
     req = urllib.request.Request("https://api.mercadopago.com"+path, method=method,
         data=json.dumps(body).encode() if body else None,
         headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"{e.code} {e.read().decode()[:600]}")
 
 class H(BaseHTTPRequestHandler):
     def send_html(self, html, code=200):
