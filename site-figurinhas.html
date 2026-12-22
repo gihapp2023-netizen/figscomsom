@@ -97,5 +97,49 @@
 
   <p class="rodape">Figurinhas com áudio • Packs para WhatsApp</p>
 </div>
+
+<div id="checkout" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:99;align-items:center;justify-content:center;padding:16px">
+ <div style="background:#10241c;color:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px;font-family:system-ui">
+  <h3 id="ck-titulo" style="margin:0 0 4px">Como você prefere pagar?</h3>
+  <p id="ck-pack" style="opacity:.8;margin:0 0 16px"></p>
+  <div id="ck-opcoes">
+    <button onclick="ckPix()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px;margin-bottom:10px">Pix</button>
+    <button onclick="ckCartao()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#1e3a2f;color:#fff;font-size:16px">Cartão</button>
+  </div>
+  <div id="ck-email" style="display:none">
+    <p style="opacity:.85">Informe seu e-mail. Vamos enviar o acesso por ele se você fechar a página.</p>
+    <input id="ck-email-input" type="email" placeholder="voce@exemplo.com" style="width:100%;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box;margin-bottom:10px">
+    <button onclick="ckGerarPix()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px">Gerar Pix</button>
+  </div>
+  <div id="ck-qr" style="display:none;text-align:center">
+    <img id="ck-qr-img" style="width:210px;height:210px;background:#fff;border-radius:12px;padding:8px">
+    <button onclick="ckCopiar()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px;margin:12px 0 8px">Copiar código Pix</button>
+    <p id="ck-aguardando" style="opacity:.85">Aguardando confirmação do pagamento...</p>
+  </div>
+  <button onclick="ckFechar()" style="width:100%;padding:10px;border:0;background:none;color:#9fd8bb;margin-top:8px">Voltar</button>
+ </div>
+</div>
+<script>
+let ckPlano=null, ckToken=null, ckCodigo=null, ckTimer=null;
+const ckNomes={'400':'Pack 400+ figurinhas com áudio — R$ 9,90','1000':'Pack 1.000+ figurinhas com áudio — R$ 14,90','5000':'Pack 5.000 figurinhas com áudio — R$ 24,90'};
+document.querySelectorAll('a[data-plano]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();ckPlano=a.dataset.plano;document.getElementById('ck-pack').textContent=ckNomes[ckPlano];document.getElementById('checkout').style.display='flex';}));
+function ckFechar(){document.getElementById('checkout').style.display='none';clearInterval(ckTimer);}
+function ckPix(){document.getElementById('ck-opcoes').style.display='none';document.getElementById('ck-email').style.display='block';document.getElementById('ck-titulo').textContent='Último passo';}
+function ckCartao(){window.location='/comprar?plano='+ckPlano;}
+async function ckGerarPix(){
+  const email=document.getElementById('ck-email-input').value;
+  if(!email.includes('@')){alert('Digite um e-mail válido');return;}
+  const r=await fetch('/pagar-pix',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plano:ckPlano,email})});
+  const d=await r.json();
+  if(!d.qr_code){alert('Não foi possível gerar o Pix. Tente de novo.');return;}
+  ckToken=d.token; ckCodigo=d.qr_code;
+  document.getElementById('ck-email').style.display='none';
+  document.getElementById('ck-qr').style.display='block';
+  document.getElementById('ck-titulo').textContent='Pague com Pix';
+  document.getElementById('ck-qr-img').src='data:image/png;base64,'+d.qr_base64;
+  ckTimer=setInterval(async()=>{const s=await (await fetch('/status?t='+ckToken)).json();if(s.pago){clearInterval(ckTimer);window.location='/entrega?t='+ckToken;}},4000);
+}
+function ckCopiar(){navigator.clipboard.writeText(ckCodigo);document.getElementById('ck-aguardando').textContent='Código copiado. Pague no app do seu banco, a confirmação é automática.';}
+</script>
 </body>
 </html>

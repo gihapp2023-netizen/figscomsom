@@ -46,6 +46,11 @@ class H(BaseHTTPRequestHandler):
                 "payment_methods":{"excluded_payment_types":[{"id":"ticket"}]},
             })
             self.send_response(302); self.send_header("Location",pref["init_point"]); self.end_headers()
+        elif u.path == "/status":
+            token = q.get("t",[""])[0]
+            row = DB.execute("SELECT pago FROM pedidos WHERE token=?",(token,)).fetchone()
+            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.wfile.write(json.dumps({"pago": bool(row and row[0])}).encode())
         elif u.path == "/entrega":
             token = q.get("t",[""])[0]
             row = DB.execute("SELECT plano,pago FROM pedidos WHERE token=?",(token,)).fetchone()
@@ -59,6 +64,25 @@ class H(BaseHTTPRequestHandler):
         else:
             self.send_html(open(os.path.join(os.path.dirname(__file__),"site-figurinhas.html"),encoding="utf-8").read())
     def do_POST(self):
+        if urlparse(self.path).path == "/pagar-pix":
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
+            plano = data.get("plano",""); email = data.get("email","")
+            if plano not in PLANOS or "@" not in email:
+                return self.send_html(json.dumps({"erro":"dados inválidos"}),400)
+            token = secrets.token_urlsafe(24)
+            DB.execute("INSERT INTO pedidos VALUES (?,?,NULL,0)",(token,plano)); DB.commit()
+            pay = mp("POST","/v1/payments",{
+                "transaction_amount": PLANOS[plano]["preco"],
+                "description": PLANOS[plano]["titulo"],
+                "payment_method_id": "pix",
+                "payer": {"email": email},
+                "external_reference": token,
+                "notification_url": f"{BASE}/webhook",
+            })
+            tx = pay.get("point_of_interaction",{}).get("transaction_data",{})
+            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.wfile.write(json.dumps({"token":token,"qr_code":tx.get("qr_code"),"qr_base64":tx.get("qr_code_base64")}).encode())
+            return
         if urlparse(self.path).path != "/webhook": return self.send_html("ok",404)
         data = json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         pid = (data.get("data") or {}).get("id")
