@@ -71,15 +71,21 @@ class H(BaseHTTPRequestHandler):
                 return self.send_html(json.dumps({"erro":"dados inválidos"}),400)
             token = secrets.token_urlsafe(24)
             DB.execute("INSERT INTO pedidos VALUES (?,?,NULL,0)",(token,plano)); DB.commit()
-            pay = mp("POST","/v1/payments",{
+            try:
+                pay = mp("POST","/v1/payments",{
                 "transaction_amount": PLANOS[plano]["preco"],
                 "description": PLANOS[plano]["titulo"],
                 "payment_method_id": "pix",
                 "payer": {"email": email},
                 "external_reference": token,
                 "notification_url": f"{BASE}/webhook",
-            })
+                })
+            except Exception as e:
+                print("ERRO MP:", e, flush=True)
+                return self.send_html(json.dumps({"erro":str(e)[:300]}),502)
             tx = pay.get("point_of_interaction",{}).get("transaction_data",{})
+            if not tx.get("qr_code"):
+                print("ERRO MP:", json.dumps(pay)[:800], flush=True)
             self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps({"token":token,"qr_code":tx.get("qr_code"),"qr_base64":tx.get("qr_code_base64")}).encode())
             return
