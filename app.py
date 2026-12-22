@@ -5,7 +5,7 @@
 #   CANAL_400 / CANAL_1000 / CANAL_5000  links dos canais do WhatsApp
 import json, os, secrets, sqlite3, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlencode
 
 PLANOS = {
     "400":  {"titulo": "Pack 400+ figurinhas com áudio", "preco": 9.90,  "canal": os.environ.get("CANAL_400","")},
@@ -28,6 +28,45 @@ def mp(method, path, body=None):
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"{e.code} {e.read().decode()[:600]}")
 
+def novo_token(plano):
+    return f"{plano}_{secrets.token_urlsafe(18)}"
+
+def plano_do_token(token):
+    plano = token.split("_",1)[0] if token else ""
+    return plano if plano in PLANOS else None
+
+def pagamento_aprovado(token):
+    """Confirma no Mercado Pago, sem depender do banco local.
+
+    No plano gratuito do Render o disco é temporário: quando o serviço
+    dorme ou reinicia, pedidos.db some. O token carrega o plano e é a
+    external_reference do pagamento, então dá para recuperar a entrega
+    consultando o Mercado Pago mesmo depois de um restart.
+    """
+    row = DB.execute("SELECT pago FROM pedidos WHERE token=?",(token,)).fetchone()
+    if row and row[0]:
+        return True
+    plano = plano_do_token(token)
+    if not plano:
+        return False
+    params = urlencode({
+        "sort":"date_created", "criteria":"desc",
+        "external_reference": token,
+        "range":"date_created", "begin_date":"NOW-30DAYS", "end_date":"NOW",
+    })
+    try:
+        busca = mp("GET", f"/v1/payments/search?{params}")
+    except Exception as e:
+        print("ERRO BUSCA MP:", e, flush=True)
+        return False
+    for pay in busca.get("results", []):
+        if pay.get("status") == "approved" and abs(float(pay.get("transaction_amount") or 0) - PLANOS[plano]["preco"]) < 0.01:
+            DB.execute("INSERT OR REPLACE INTO pedidos VALUES (?,?,?,1)",(token,plano,str(pay.get("id"))))
+            DB.commit()
+            return True
+    return False
+
+
 class H(BaseHTTPRequestHandler):
     def send_html(self, html, code=200):
         b = html.encode(); self.send_response(code)
@@ -38,7 +77,7 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/comprar":
             plano = q.get("plano",[""])[0]
             if plano not in PLANOS: return self.send_html("Plano inválido",400)
-            token = secrets.token_urlsafe(24)
+            token = novo_token(plano)
             DB.execute("INSERT INTO pedidos VALUES (?,?,NULL,0)",(token,plano)); DB.commit()
             pref = mp("POST","/checkout/preferences",{
                 "items":[{"title":PLANOS[plano]["titulo"],"quantity":1,"unit_price":PLANOS[plano]["preco"],"currency_id":"BRL"}],
@@ -51,14 +90,13 @@ class H(BaseHTTPRequestHandler):
             self.send_response(302); self.send_header("Location",pref["init_point"]); self.end_headers()
         elif u.path == "/status":
             token = q.get("t",[""])[0]
-            row = DB.execute("SELECT pago FROM pedidos WHERE token=?",(token,)).fetchone()
             self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
-            self.wfile.write(json.dumps({"pago": bool(row and row[0])}).encode())
+            self.wfile.write(json.dumps({"pago": pagamento_aprovado(token)}).encode())
         elif u.path == "/entrega":
             token = q.get("t",[""])[0]
-            row = DB.execute("SELECT plano,pago FROM pedidos WHERE token=?",(token,)).fetchone()
-            if not row: return self.send_html("Pedido não encontrado.",404)
-            plano,pago = row
+            plano = plano_do_token(token)
+            if not plano: return self.send_html("Pedido não encontrado.",404)
+            pago = pagamento_aprovado(token)
             if pago:
                 canal = PLANOS[plano]["canal"]
                 self.send_html(f"<h1>Pagamento confirmado!</h1><p>Toque para entrar no seu canal:</p><a href='{canal}'>Entrar no canal do WhatsApp</a><p>Guarde este link de entrega.</p>")
@@ -72,7 +110,7 @@ class H(BaseHTTPRequestHandler):
             plano = data.get("plano",""); email = data.get("email","")
             if plano not in PLANOS or "@" not in email:
                 return self.send_html(json.dumps({"erro":"dados inválidos"}),400)
-            token = secrets.token_urlsafe(24)
+            token = novo_token(plano)
             DB.execute("INSERT INTO pedidos VALUES (?,?,NULL,0)",(token,plano)); DB.commit()
             try:
                 pay = mp("POST","/v1/payments",{
