@@ -21,7 +21,7 @@ DB.commit()
 def mp(method, path, body=None):
     req = urllib.request.Request("https://api.mercadopago.com"+path, method=method,
         data=json.dumps(body).encode() if body else None,
-        headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"})
+        headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json", "X-Idempotency-Key": secrets.token_hex(16)})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
