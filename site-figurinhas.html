@@ -109,6 +109,7 @@
   <div id="ck-email" style="display:none">
     <p style="opacity:.85">Informe seu e-mail. Vamos enviar o acesso por ele se você fechar a página.</p>
     <input id="ck-email-input" type="email" placeholder="voce@exemplo.com" style="width:100%;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box;margin-bottom:10px">
+    <input id="ck-email-confirma" type="email" placeholder="Confirme seu e-mail" style="width:100%;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box;margin-bottom:10px">
     <button onclick="ckGerarPix()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px">Gerar Pix</button>
   </div>
   <div id="ck-qr" style="display:none;text-align:center">
@@ -127,17 +128,35 @@ function ckFechar(){document.getElementById('checkout').style.display='none';cle
 function ckPix(){document.getElementById('ck-opcoes').style.display='none';document.getElementById('ck-email').style.display='block';document.getElementById('ck-titulo').textContent='Último passo';}
 function ckCartao(){window.location='/comprar?plano='+ckPlano;}
 async function ckGerarPix(){
-  const email=document.getElementById('ck-email-input').value;
-  if(!email.includes('@')){alert('Digite um e-mail válido');return;}
-  const r=await fetch('/pagar-pix',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plano:ckPlano,email})});
-  const d=await r.json();
-  if(!d.qr_code){alert('Não foi possível gerar o Pix. Tente de novo.');return;}
+  const campo=document.getElementById('ck-email-input');
+  let email=campo.value.trim().toLowerCase();
+  // Corrige o erro de digitação mais comum: gmail.con, hotmail.con, etc.
+  email=email.replace(/@(gmeil|gamil|gmial|gmal|gmail|hotmeil|hotmail|outlok|outlook|yahoo|icloud|live)\.(con|cm|com\.br)$/,function(m,d){return '@'+({gmeil:'gmail',gamil:'gmail',gmial:'gmail',gmal:'gmail',hotmeil:'hotmail',outlok:'outlook'}[d]||d)+'.com';});
+  campo.value=email;
+  const confirma=document.getElementById('ck-email-confirma').value.trim().toLowerCase();
+  if(email!==confirma){alert('Os e-mails não conferem. Digite o mesmo e-mail nos dois campos.');document.getElementById('ck-email-confirma').focus();return;}
+  if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)){alert('Confira seu e-mail: parece que faltou alguma letra. Exemplo: voce@gmail.com');campo.focus();return;}
+  const botao=document.querySelector('#ck-email button');
+  const textoOriginal=botao.textContent;
+  botao.disabled=true; botao.textContent='Gerando seu Pix...';
+  let d=null;
+  // Falha passageira (servidor acordando ou Mercado Pago instável) não vira
+  // erro pro cliente: tenta de novo sozinho algumas vezes.
+  for(let tentativa=0; tentativa<6 && !(d&&d.qr_code); tentativa++){
+    try{
+      const r=await fetch('/pagar-pix',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plano:ckPlano,email})});
+      d=await r.json();
+    }catch(e){ d=null; }
+    if(!(d&&d.qr_code) && tentativa<5) await new Promise(res=>setTimeout(res,2000+tentativa*1500));
+  }
+  botao.disabled=false; botao.textContent=textoOriginal;
+  if(!d||!d.qr_code){alert('Não foi possível gerar o Pix agora. Confira seu e-mail e tente de novo em instantes.');return;}
   ckToken=d.token; ckCodigo=d.qr_code;
   document.getElementById('ck-email').style.display='none';
   document.getElementById('ck-qr').style.display='block';
   document.getElementById('ck-titulo').textContent='Pague com Pix';
   document.getElementById('ck-qr-img').src='data:image/png;base64,'+d.qr_base64;
-  ckTimer=setInterval(async()=>{const s=await (await fetch('/status?t='+ckToken)).json();if(s.pago){clearInterval(ckTimer);window.location='/entrega?t='+ckToken;}},4000);
+  ckTimer=setInterval(async()=>{try{const s=await (await fetch('/status?t='+ckToken)).json();if(s.pago){clearInterval(ckTimer);window.location='/entrega?t='+ckToken;}}catch(e){}},4000);
 }
 function ckCopiar(){navigator.clipboard.writeText(ckCodigo);document.getElementById('ck-aguardando').textContent='Código copiado. Pague no app do seu banco, a confirmação é automática.';}
 </script>
