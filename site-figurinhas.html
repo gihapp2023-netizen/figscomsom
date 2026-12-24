@@ -50,32 +50,28 @@
     </div>
   </div>
 
-  <h2>Escolha seu pack</h2>
-
-  <div class="card">
-    <div class="qtd">400+ figurinhas</div>
-    <p class="desc">O pack pra começar: mais de 400 figurinhas com áudio no canal.</p>
-    <div class="preco">R$ 9,90 <small>pagamento único</small></div>
-    <!-- LINK MERCADO PAGO: pack 400+ -->
-    <a class="btn" href="/comprar?plano=400" data-plano="400">Quero o pack 400+</a>
+  <div style="border:2px solid #25d366;border-radius:24px;overflow:hidden;margin:22px 0 6px;background:#000">
+    <video src="/prova-canal.mp4" autoplay muted loop playsinline style="width:100%;display:block"></video>
+    <p style="text-align:center;padding:12px;font-weight:800;color:#25d366">CANAL EXCLUSIVO NO WHATSAPP</p>
   </div>
+  <a class="btn" href="#packs">QUERO ENTRAR NO CANAL</a>
+
+  <h2 id="packs">Escolha seu pack</h2>
 
   <div class="card destaque">
-    <span class="tag">MAIS ESCOLHIDO</span>
-    <div class="qtd">1.000+ figurinhas</div>
-    <p class="desc">Mais que o dobro de figurinhas com áudio, pelo melhor custo-benefício.</p>
-    <div class="preco">R$ 14,90 <small>pagamento único</small></div>
-    <!-- LINK MERCADO PAGO: pack 1.000+ -->
-    <a class="btn" href="/comprar?plano=1000" data-plano="1000">Quero o pack 1.000+</a>
+    <span class="tag">PACOTE COMPLETO</span>
+    <div class="qtd">15.000 figurinhas</div>
+    <p class="desc">15.000 figurinhas com áudio, canal exclusivo no WhatsApp, acesso após a confirmação do Pix, sem mensalidade.</p>
+    <div class="preco">R$ 17,90 <small>pagamento único</small></div>
+    <a class="btn" href="/comprar?plano=15000" data-plano="15000">Quero 15.000 figurinhas</a>
   </div>
 
   <div class="card">
-    <span class="tag">COMPLETO</span>
-    <div class="qtd">5.000 figurinhas</div>
-    <p class="desc">O pack total: 5.000 figurinhas com áudio pra você nunca ficar sem resposta.</p>
-    <div class="preco">R$ 24,90 <small>pagamento único</small></div>
-    <!-- LINK MERCADO PAGO: pack 5.000 -->
-    <a class="btn" href="/comprar?plano=5000" data-plano="5000">Quero o pack completo</a>
+    <span class="tag">PACOTE ESSENCIAL</span>
+    <div class="qtd">400+ figurinhas</div>
+    <p class="desc">400+ figurinhas com áudio, canal exclusivo no WhatsApp, acesso após a confirmação do Pix, sem mensalidade.</p>
+    <div class="preco">R$ 9,90 <small>pagamento único</small></div>
+    <a class="btn" href="/comprar?plano=400" data-plano="400">Quero 400+ figurinhas</a>
   </div>
 
   <h2>Como funciona</h2>
@@ -120,10 +116,24 @@
   <button onclick="ckFechar()" style="width:100%;padding:10px;border:0;background:none;color:#9fd8bb;margin-top:8px">Voltar</button>
  </div>
 </div>
+<div id="upsell" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;align-items:center;justify-content:center;padding:18px">
+ <div style="background:#111b21;border:2px solid #25d366;border-radius:20px;padding:26px 22px;max-width:420px;width:100%;text-align:center">
+  <p style="color:#25d366;font-weight:800;font-size:13px;letter-spacing:1px">UMA OFERTA PARA VOCÊ</p>
+  <h3 style="font-size:27px;margin:10px 0">Leve 15 mil figurinhas!</h3>
+  <p style="color:#aebac1">Que tal trocar as 400+ figurinhas pelo pacote de <b style="color:#e9edef">15.000 figurinhas com áudio</b> por apenas <b style="color:#e9edef">R$ 5,00 a mais</b>?</p>
+  <p style="margin:16px 0"><span style="text-decoration:line-through;color:#8696a0;font-size:20px">R$ 17,90</span> <span style="font-size:40px;font-weight:800;color:#25d366">R$ 14,90</span></p>
+  <p style="color:#aebac1;font-size:14px;margin-bottom:16px">Pagamento único · Sem mensalidade</p>
+  <button onclick="upSim()" style="width:100%;padding:15px;border:0;border-radius:14px;background:#25d366;color:#06281a;font-weight:800;font-size:17px">SIM, QUERO 15 MIL</button>
+  <button onclick="upNao()" style="width:100%;padding:12px;border:0;background:none;color:#9fd8bb;margin-top:8px;font-size:15px">Não, quero 400+ por R$ 9,90</button>
+ </div>
+</div>
 <script>
 let ckPlano=null, ckToken=null, ckCodigo=null, ckTimer=null;
-const ckNomes={'400':'Pack 400+ figurinhas com áudio — R$ 9,90','1000':'Pack 1.000+ figurinhas com áudio — R$ 14,90','5000':'Pack 5.000 figurinhas com áudio — R$ 24,90'};
-document.querySelectorAll('a[data-plano]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();ckPlano=a.dataset.plano;document.getElementById('ck-pack').textContent=ckNomes[ckPlano];document.getElementById('checkout').style.display='flex';}));
+const ckNomes={'400':'Pack 400+ figurinhas com áudio — R$ 9,90','15000':'Pack 15.000 figurinhas com áudio — R$ 17,90','15000promo':'Pack 15.000 figurinhas com áudio — R$ 14,90'};
+function ckAbrir(plano){ckPlano=plano;document.getElementById('ck-pack').textContent=ckNomes[ckPlano];document.getElementById('checkout').style.display='flex';}
+document.querySelectorAll('a[data-plano]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();if(a.dataset.plano==='400'){document.getElementById('upsell').style.display='flex';}else{ckAbrir(a.dataset.plano);}}));
+function upSim(){document.getElementById('upsell').style.display='none';ckAbrir('15000promo');}
+function upNao(){document.getElementById('upsell').style.display='none';ckAbrir('400');}
 function ckFechar(){document.getElementById('checkout').style.display='none';clearInterval(ckTimer);}
 function ckPix(){document.getElementById('ck-opcoes').style.display='none';document.getElementById('ck-email').style.display='block';document.getElementById('ck-titulo').textContent='Último passo';}
 function ckCartao(){window.location='/comprar?plano='+ckPlano;}

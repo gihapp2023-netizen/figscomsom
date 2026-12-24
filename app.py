@@ -9,13 +9,18 @@ from urllib.parse import urlparse, parse_qs, urlencode
 
 PLANOS = {
     "400":  {"titulo": "Pack 400+ figurinhas com áudio", "preco": 9.90,  "canal": os.environ.get("CANAL_400","")},
-    "1000": {"titulo": "Pack 1.000+ figurinhas com áudio", "preco": 14.90, "canal": os.environ.get("CANAL_1000","")},
-    "5000": {"titulo": "Pack 5.000 figurinhas com áudio", "preco": 24.90, "canal": os.environ.get("CANAL_5000","")},
+    "15000": {"titulo": "Pack 15.000 figurinhas com áudio", "preco": 17.90, "canal": os.environ.get("CANAL_15000",""), "canal2": os.environ.get("CANAL_400","")},
+    "15000promo": {"titulo": "Pack 15.000 figurinhas com áudio", "preco": 14.90, "canal": os.environ.get("CANAL_15000",""), "canal2": os.environ.get("CANAL_400","")},
 }
 TOKEN = os.environ["MP_ACCESS_TOKEN"]
 BASE = os.environ.get("BASE_URL","http://localhost:8000").rstrip("/")
 DB = sqlite3.connect("pedidos.db", check_same_thread=False)
 DB.execute("CREATE TABLE IF NOT EXISTS pedidos (token TEXT PRIMARY KEY, plano TEXT, payment_id TEXT, pago INTEGER DEFAULT 0)")
+try: DB.execute("ALTER TABLE pedidos ADD COLUMN email TEXT")
+except Exception: pass
+try: DB.execute("ALTER TABLE pedidos ADD COLUMN email_enviado INTEGER DEFAULT 0")
+except Exception: pass
+DB.commit()
 DB.commit()
 
 def mp(method, path, body=None):
@@ -45,6 +50,8 @@ def pagamento_aprovado(token):
     """
     row = DB.execute("SELECT pago FROM pedidos WHERE token=?",(token,)).fetchone()
     if row and row[0]:
+        p = plano_do_token(token)
+        if p: enviar_email_acesso(token, p)
         return True
     plano = plano_do_token(token)
     if not plano:
@@ -61,11 +68,32 @@ def pagamento_aprovado(token):
         return False
     for pay in busca.get("results", []):
         if pay.get("status") == "approved" and abs(float(pay.get("transaction_amount") or 0) - PLANOS[plano]["preco"]) < 0.01:
-            DB.execute("INSERT OR REPLACE INTO pedidos VALUES (?,?,?,1)",(token,plano,str(pay.get("id"))))
+            DB.execute("INSERT INTO pedidos (token,plano,payment_id,pago) VALUES (?,?,?,1) ON CONFLICT(token) DO UPDATE SET payment_id=excluded.payment_id, pago=1",(token,plano,str(pay.get("id"))))
             DB.commit()
+            enviar_email_acesso(token, plano)
             return True
     return False
 
+
+
+def enviar_email_acesso(token, plano):
+    chave = os.environ.get("RESEND_API_KEY","")
+    if not chave: return
+    row = DB.execute("SELECT email, email_enviado FROM pedidos WHERE token=?", (token,)).fetchone()
+    if not row or not row[0] or row[1]: return
+    canal = PLANOS[plano]["canal"]; canal2 = PLANOS[plano].get("canal2","")
+    botoes = f'<p><a href="{canal}" style="display:inline-block;background:#25d366;color:#06281a;font-weight:bold;padding:14px 28px;border-radius:12px;text-decoration:none">ACESSAR FIGURINHAS</a></p>'
+    if canal2: botoes += f'<p><a href="{canal2}" style="display:inline-block;background:#25d366;color:#06281a;font-weight:bold;padding:14px 28px;border-radius:12px;text-decoration:none">Canal 2</a></p>'
+    html = f"""<div style="font-family:Arial,sans-serif;background:#0b141a;color:#e9edef;padding:32px;text-align:center"><p style="color:#25d366;font-weight:bold;letter-spacing:2px">FIGURINHAS COM ÁUDIO</p><p style="color:#aebac1">PAGAMENTO CONFIRMADO</p><h1>Seu acesso está pronto!</h1><p>Olá! Seu pagamento foi confirmado.</p><p>Você comprou <b>{PLANOS[plano]['titulo']}</b>. Toque no botão abaixo para acessar sua coleção no WhatsApp e começar a usar.</p>{botoes}<p style="color:#8696a0;font-size:13px">Guarde este e-mail: ele libera seus acessos.</p></div>"""
+    req = urllib.request.Request("https://api.resend.com/emails", method="POST",
+        data=json.dumps({"from":"Figurinhas com Áudio <acesso@figscomsom.com.br>","to":[row[0]],"subject":"Pagamento confirmado: seu acesso às figurinhas","html":html}).encode(),
+        headers={"Authorization": f"Bearer {chave}", "Content-Type":"application/json", "User-Agent":"figscomsom/1.0"})
+    try:
+        urllib.request.urlopen(req, timeout=20)
+        DB.execute("UPDATE pedidos SET email_enviado=1 WHERE token=?", (token,)); DB.commit()
+        print("EMAIL ENVIADO", token, flush=True)
+    except Exception as e:
+        print("ERRO EMAIL:", e, flush=True)
 
 class H(BaseHTTPRequestHandler):
     def send_html(self, html, code=200):
@@ -78,7 +106,7 @@ class H(BaseHTTPRequestHandler):
             plano = q.get("plano",[""])[0]
             if plano not in PLANOS: return self.send_html("Plano inválido",400)
             token = novo_token(plano)
-            DB.execute("INSERT INTO pedidos VALUES (?,?,NULL,0)",(token,plano)); DB.commit()
+            DB.execute("INSERT OR REPLACE INTO pedidos (token,plano,email) VALUES (?,?,?)",(token,plano,email)); DB.commit()
             pref = mp("POST","/checkout/preferences",{
                 "items":[{"title":PLANOS[plano]["titulo"],"quantity":1,"unit_price":PLANOS[plano]["preco"],"currency_id":"BRL"}],
                 "external_reference": token,
@@ -99,9 +127,15 @@ class H(BaseHTTPRequestHandler):
             pago = pagamento_aprovado(token)
             if pago:
                 canal = PLANOS[plano]["canal"]
-                self.send_html(f"<h1>Pagamento confirmado!</h1><p>Toque para entrar no seu canal:</p><a href='{canal}'>Entrar no canal do WhatsApp</a><p>Guarde este link de entrega.</p>")
+                canal2 = PLANOS[plano].get("canal2","")
+                botoes = f'<a class="btn" href="{canal}">ACESSAR FIGURINHAS — CANAL 1</a>' + (f'<a class="btn" href="{canal2}">ACESSAR FIGURINHAS — CANAL 2</a>' if canal2 else '')
+                titulo = PLANOS[plano]["titulo"]; preco = f"R$ {PLANOS[plano]['preco']:.2f}".replace(".",",")
+                self.send_html(f"""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Acesso liberado</title><style>*{{margin:0;padding:0;box-sizing:border-box}}body{{font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;background:#0b141a;color:#e9edef;text-align:center}}.wrap{{max-width:520px;margin:0 auto;padding:36px 18px 44px}}h1{{font-size:32px}}.sub{{color:#aebac1;margin:8px 0}}.preco{{font-size:48px;font-weight:800;color:#ffd60a;margin:18px 0}}.card{{background:#12241b;border:1px solid #25d366;border-radius:18px;padding:26px 20px;margin:22px 0}}.card p{{color:#aebac1;margin:10px 0 18px}}.btn{{display:block;background:#25d366;color:#06281a;font-weight:800;font-size:17px;text-decoration:none;padding:16px;border-radius:14px;margin-top:14px;border:0;width:100%;cursor:pointer}}.mini{{color:#8696a0;font-size:13px;margin-top:16px}}</style></head><body><div class="wrap"><h1>Pagamento confirmado!</h1><p class="sub">{titulo} para WhatsApp</p><div class="preco">{preco}</div><p class="sub">Seu acesso ao canal exclusivo está liberado.</p><div class="card"><h2>Salve seu link de acesso</h2><p>Copie e guarde este link para consultar sua compra novamente.</p><button class="btn" onclick="navigator.clipboard.writeText(location.href);this.textContent='LINK COPIADO'">COPIAR LINK DE ACESSO</button><p class="mini">Não compartilhe este link: ele libera seus acessos.</p></div>{botoes}<p class="mini">Guarde o endereço desta página para consultar seu acesso novamente.</p></div></body></html>""")
             else:
                 self.send_html("<h1>Aguardando confirmação do pagamento...</h1><p>Se você já pagou no Pix, atualize esta página em alguns segundos.</p><script>setTimeout(()=>location.reload(),5000)</script>")
+        elif u.path == "/prova-canal.mp4":
+            b = open(os.path.join(os.path.dirname(__file__),"prova-canal.mp4"),"rb").read()
+            self.send_response(200); self.send_header("Content-Type","video/mp4"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
         else:
             self.send_html(open(os.path.join(os.path.dirname(__file__),"site-figurinhas.html"),encoding="utf-8").read())
     def do_POST(self):
@@ -111,7 +145,7 @@ class H(BaseHTTPRequestHandler):
             if plano not in PLANOS or "@" not in email:
                 return self.send_html(json.dumps({"erro":"dados inválidos"}),400)
             token = novo_token(plano)
-            DB.execute("INSERT INTO pedidos VALUES (?,?,NULL,0)",(token,plano)); DB.commit()
+            DB.execute("INSERT OR REPLACE INTO pedidos (token,plano,email) VALUES (?,?,?)",(token,plano,email)); DB.commit()
             try:
                 pay = mp("POST","/v1/payments",{
                 "transaction_amount": PLANOS[plano]["preco"],
