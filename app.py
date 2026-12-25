@@ -107,7 +107,7 @@ class H(BaseHTTPRequestHandler):
             plano = q.get("plano",[""])[0]
             if plano not in PLANOS: return self.send_html("Plano inválido",400)
             token = novo_token(plano)
-            DB.execute("INSERT OR REPLACE INTO pedidos (token,plano,email) VALUES (?,?,?)",(token,plano,email)); DB.commit()
+            DB.execute("INSERT OR REPLACE INTO pedidos (token,plano) VALUES (?,?)",(token,plano)); DB.commit()
             pref = mp("POST","/checkout/preferences",{
                 "items":[{"title":PLANOS[plano]["titulo"],"quantity":1,"unit_price":PLANOS[plano]["preco"],"currency_id":"BRL"}],
                 "external_reference": token,
