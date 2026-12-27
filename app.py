@@ -148,6 +148,9 @@ class H(BaseHTTPRequestHandler):
         elif u.path == "/prova-canal.mp4":
             b = open(os.path.join(os.path.dirname(__file__),"prova-canal.mp4"),"rb").read()
             self.send_response(200); self.send_header("Content-Type","video/mp4"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
+        elif u.path == "/prova-animada.gif":
+            b = open(os.path.join(os.path.dirname(__file__),"prova-animada.gif"),"rb").read()
+            self.send_response(200); self.cors(); self.send_header("Content-Type","image/gif"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
         else:
             self.send_html(open(os.path.join(os.path.dirname(__file__),"site-figurinhas.html"),encoding="utf-8").read())
     def do_POST(self):
