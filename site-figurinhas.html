@@ -107,8 +107,8 @@
   </div>
   <div id="ck-email" style="display:none">
     <p style="opacity:.85">Informe seu e-mail. Vamos enviar o acesso por ele se você fechar a página.</p>
-    <input id="ck-email-input" type="email" placeholder="voce@exemplo.com" style="width:100%;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box;margin-bottom:10px">
-    <input id="ck-email-confirma" type="email" placeholder="Confirme seu e-mail" style="width:100%;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box;margin-bottom:10px">
+    <input id="ck-email-input" type="email" autocomplete="email" placeholder="voce@exemplo.com" style="width:100%;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box;margin-bottom:10px">
+    <div style="display:flex;gap:8px;margin-bottom:10px"><input id="ck-email-confirma" type="email" placeholder="Confirme seu e-mail" style="flex:1;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box"><button type="button" onclick="ckColarEmail('ck-email-input','ck-email-confirma')" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700">Colar</button></div>
     <button onclick="ckGerarPix()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px">Gerar Pix</button>
   </div>
   <div id="ck-qr" style="display:none;text-align:center">
@@ -120,22 +120,23 @@
   <div id="ck-cartao" style="display:none">
     <div id="ck-cartao-erro"></div>
     <form id="form-checkout">
-      <label>Número do cartão</label>
+      <label>Nome impresso</label>
+      <input type="text" id="form-checkout__cardholderName" autocomplete="cc-name">
+      <label>Número</label>
       <div id="form-checkout__cardNumber" class="mp-campo"></div>
       <div class="linha">
         <div><label>Validade</label><div id="form-checkout__expirationDate" class="mp-campo"></div></div>
-        <div><label>CVV</label><div id="form-checkout__securityCode" class="mp-campo"></div></div>
+        <div><label>CVC</label><div id="form-checkout__securityCode" class="mp-campo"></div></div>
       </div>
-      <label>Nome impresso no cartão</label>
-      <input type="text" id="form-checkout__cardholderName" autocomplete="cc-name">
       <label>CPF do titular</label>
       <input type="text" id="form-checkout__identificationNumber" inputmode="numeric" placeholder="Somente números">
       <select id="form-checkout__identificationType" style="display:none"></select>
       <select id="form-checkout__issuer" style="display:none"></select>
-      <select id="form-checkout__installments" style="display:none"></select>
+      <label>Parcelas</label>
+      <select id="form-checkout__installments"></select>
       <label>Seu e-mail (o acesso vai pra ele)</label>
-      <input type="email" id="form-checkout__cardholderEmail" placeholder="voce@exemplo.com">
-      <input type="email" id="ck-cartao-email-confirma" placeholder="Confirme seu e-mail">
+      <input type="email" id="form-checkout__cardholderEmail" autocomplete="email" placeholder="voce@exemplo.com">
+      <div style="display:flex;gap:8px"><input type="email" id="ck-cartao-email-confirma" placeholder="Confirme seu e-mail" style="flex:1"><button type="button" onclick="ckColarEmail('form-checkout__cardholderEmail','ck-cartao-email-confirma')" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700;height:46px">Colar</button></div>
       <button type="submit" id="form-checkout__submit" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px">Pagar</button>
       <progress value="0" class="progress-bar" style="display:none">Carregando...</progress>
     </form>
@@ -196,6 +197,7 @@ async function ckGerarPix(){
   document.getElementById('ck-qr-img').src='data:image/png;base64,'+d.qr_base64;
   ckTimer=setInterval(async()=>{try{const s=await (await fetch('/status?t='+ckToken)).json();if(s.pago){clearInterval(ckTimer);window.location='/entrega?t='+ckToken;}}catch(e){}},4000);
 }
+function ckColarEmail(origem,destino){const o=document.getElementById(origem);const d=document.getElementById(destino);if(o.value.trim()){d.value=o.value.trim();}else if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(t){if(t)d.value=t.trim();}).catch(function(){});}}
 function ckCopiar(){navigator.clipboard.writeText(ckCodigo);document.getElementById('ck-aguardando').textContent='Código copiado. Pague no app do seu banco, a confirmação é automática.';}
 </script>
 
@@ -234,10 +236,10 @@ async function ckCartao(){
     iframe:true,
     form:{
       id:'form-checkout',
-      cardNumber:{id:'form-checkout__cardNumber',placeholder:'Número do cartão'},
+      cardNumber:{id:'form-checkout__cardNumber',placeholder:'Número'},
       expirationDate:{id:'form-checkout__expirationDate',placeholder:'MM/AA'},
-      securityCode:{id:'form-checkout__securityCode',placeholder:'CVV'},
-      cardholderName:{id:'form-checkout__cardholderName',placeholder:'Nome impresso no cartão'},
+      securityCode:{id:'form-checkout__securityCode',placeholder:'CVC'},
+      cardholderName:{id:'form-checkout__cardholderName',placeholder:'Nome impresso'},
       issuer:{id:'form-checkout__issuer',placeholder:'Banco emissor'},
       installments:{id:'form-checkout__installments',placeholder:'Parcelas'},
       identificationType:{id:'form-checkout__identificationType',placeholder:'Tipo de documento'},
@@ -246,6 +248,17 @@ async function ckCartao(){
     },
     callbacks:{
       onFormMounted:function(error){if(error)console.warn('CardForm',error);},
+      onInstallmentsReceived:function(error,installments){
+        const sel=document.getElementById('form-checkout__installments');
+        if(!sel||!installments||!installments.payerCosts)return;
+        const preco=parseFloat(ckPrecos[ckPlano]);
+        sel.innerHTML='';
+        installments.payerCosts.filter(function(c){return c.installments<=2;}).forEach(function(c){
+          const o=document.createElement('option');o.value=c.installments;
+          o.textContent=c.installments===1?('1x de R$ '+preco.toFixed(2).replace('.',',')+' sem juros'):('2x de R$ '+(preco/2).toFixed(2).replace('.',',')+' sem juros');
+          sel.appendChild(o);
+        });
+      },
       onSubmit:async function(event){
         event.preventDefault();
         document.getElementById('ck-cartao-erro').style.display='none';
@@ -258,12 +271,12 @@ async function ckCartao(){
         const dados=ckCardForm.getCardFormData();
         if(!dados.token){ckErroCartao('Confira os dados do cartão e tente de novo.');return;}
         const botao=document.getElementById('form-checkout__submit');
-        botao.disabled=true;botao.textContent='Processando...';
+        botao.disabled=true;let ckSeg=0;botao.textContent='Esperando o banco...';const ckCont=setInterval(function(){ckSeg++;botao.textContent='Esperando o banco... '+ckSeg+'s';},1000);
         try{
           const ctrl=new AbortController();const limite=setTimeout(()=>ctrl.abort(),25000);
           const r=await fetch('/pagar-cartao',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
             plano:ckPlano,email:email,token:dados.token,payment_method_id:dados.paymentMethodId,
-            issuer_id:dados.issuerId,identification_type:dados.identificationType,
+            issuer_id:dados.issuerId,installments:dados.installments,identification_type:dados.identificationType,
             identification_number:(dados.identificationNumber||'').replace(/\D/g,'')
           })});
           clearTimeout(limite);const d=await r.json();
@@ -274,9 +287,9 @@ async function ckCartao(){
             ckErroCartao('Cartão não aprovado. Confira os dados, tente outro cartão ou pague no Pix.');
           }
         }catch(e){
-          ckErroCartao('O banco demorou pra responder. Confira no app do seu cartão se a compra entrou antes de tentar de novo, ou pague no Pix.');
+          ckErroCartao('Esperando resposta do banco... Se a compra não entrar em alguns instantes, tente de novo ou pague no Pix. Antes de tentar outra vez, confira no app do seu cartão se ela já entrou, pra não pagar duas vezes.');
         }
-        botao.disabled=false;botao.textContent='Pagar';
+        clearInterval(ckCont);botao.disabled=false;botao.textContent='Pagar';
       },
       onFetching:function(){return function(){};}
     }

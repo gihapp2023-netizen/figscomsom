@@ -191,7 +191,7 @@ class H(BaseHTTPRequestHandler):
                 "transaction_amount": PLANOS[plano]["preco"],
                 "token": card_token,
                 "description": PLANOS[plano]["titulo"],
-                "installments": 1,
+                "installments": 2 if str(data.get("installments"))=="2" else 1,
                 "payment_method_id": metodo,
                 "payer": {"email": email},
                 "external_reference": token,
