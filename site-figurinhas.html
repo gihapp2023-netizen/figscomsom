@@ -98,7 +98,7 @@
 </div>
 
 <div id="checkout" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:99;align-items:center;justify-content:center;padding:16px">
- <div style="background:#10241c;color:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px;font-family:system-ui">
+ <div style="background:#10241c;color:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px;font-family:system-ui;max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box">
   <h3 id="ck-titulo" style="margin:0 0 4px">Como você prefere pagar?</h3>
   <p id="ck-pack" style="opacity:.8;margin:0 0 16px"></p>
   <div id="ck-opcoes">
@@ -107,8 +107,7 @@
   </div>
   <div id="ck-email" style="display:none">
     <p style="opacity:.85">Informe seu e-mail. Vamos enviar o acesso por ele se você fechar a página.</p>
-    <div style="display:flex;gap:8px;margin-bottom:10px"><input id="ck-email-input" type="email" autocomplete="email" placeholder="voce@exemplo.com" style="flex:1;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box"><button type="button" onclick="ckCopiarEmail('ck-email-input',this)" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700">Copiar</button></div>
-    <div style="display:flex;gap:8px;margin-bottom:10px"><input id="ck-email-confirma" type="email" placeholder="Confirme seu e-mail" style="flex:1;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box"><button type="button" onclick="ckColarEmail('ck-email-input','ck-email-confirma')" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700">Colar</button></div>
+    <input id="ck-email-input" type="email" autocomplete="email" placeholder="voce@exemplo.com" style="width:100%;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box;margin-bottom:10px">
     <button onclick="ckGerarPix()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px">Gerar Pix</button>
   </div>
   <div id="ck-qr" style="display:none;text-align:center">
@@ -129,21 +128,21 @@
         <div><label>CVC</label><div id="form-checkout__securityCode" class="mp-campo"></div></div>
       </div>
       <label>CPF do titular</label>
-      <div style="display:flex;gap:8px"><input type="text" id="form-checkout__identificationNumber" inputmode="numeric" placeholder="Somente números" style="flex:1"><button type="button" onclick="ckColarCampo('form-checkout__identificationNumber',this)" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700;height:46px">Colar</button></div>
+      <input type="text" id="form-checkout__identificationNumber" inputmode="numeric" placeholder="Somente números">
       <select id="form-checkout__identificationType" style="display:none"></select>
       <select id="form-checkout__issuer" style="display:none"></select>
       <label>Parcelas</label>
       <div id="ck-parcelas" style="display:flex;gap:8px;margin-bottom:10px"></div>
       <select id="form-checkout__installments" style="display:none"></select>
       <label>Seu e-mail (o acesso vai pra ele)</label>
-      <div style="display:flex;gap:8px"><input type="email" id="form-checkout__cardholderEmail" autocomplete="email" placeholder="voce@exemplo.com" style="flex:1"><button type="button" onclick="ckCopiarEmail('form-checkout__cardholderEmail',this)" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700;height:46px">Copiar</button></div>
-      <div style="display:flex;gap:8px"><input type="email" id="ck-cartao-email-confirma" placeholder="Confirme seu e-mail" style="flex:1"><button type="button" onclick="ckColarEmail('form-checkout__cardholderEmail','ck-cartao-email-confirma')" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700;height:46px">Colar</button></div>
+      <input type="email" id="form-checkout__cardholderEmail" autocomplete="email" placeholder="voce@exemplo.com">
       <button type="submit" id="form-checkout__submit" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px">Pagar</button>
       <progress value="0" class="progress-bar" style="display:none">Carregando...</progress>
     </form>
     <p style="opacity:.7;font-size:13px;margin-top:10px">Pagamento processado pelo Mercado Pago. Nenhum dado do seu cartão fica nesta página.</p>
   </div>
-  <button onclick="ckFechar()" style="width:100%;padding:10px;border:0;background:none;color:#9fd8bb;margin-top:8px">Voltar</button>
+  <button id="ck-trocar" onclick="ckTrocar()" style="display:none;width:100%;padding:10px;border:0;background:none;color:#9fd8bb;margin-top:4px;font-size:15px">Pagar no Pix</button>
+  <button onclick="ckFechar()" style="width:100%;padding:10px;border:0;background:none;color:#9fd8bb;margin-top:2px">Voltar</button>
  </div>
 </div>
 <div id="upsell" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;align-items:center;justify-content:center;padding:18px">
@@ -164,8 +163,9 @@ function ckAbrir(plano){ckPlano=plano;document.getElementById('ck-pack').textCon
 document.querySelectorAll('a[data-plano]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();if(a.dataset.plano==='400'){document.getElementById('upsell').style.display='flex';}else{ckAbrir(a.dataset.plano);}}));
 function upSim(){document.getElementById('upsell').style.display='none';ckAbrir('15000promo');}
 function upNao(){document.getElementById('upsell').style.display='none';ckAbrir('400');}
-function ckFechar(){document.getElementById('checkout').style.display='none';clearInterval(ckTimer);document.getElementById('ck-cartao').style.display='none';document.getElementById('ck-email').style.display='none';document.getElementById('ck-qr').style.display='none';document.getElementById('ck-opcoes').style.display='block';document.getElementById('ck-titulo').textContent='Como você prefere pagar?';}
-function ckPix(){document.getElementById('ck-opcoes').style.display='none';document.getElementById('ck-email').style.display='block';document.getElementById('ck-titulo').textContent='Último passo';}
+function ckFechar(){document.getElementById('checkout').style.display='none';clearInterval(ckTimer);document.getElementById('ck-cartao').style.display='none';document.getElementById('ck-email').style.display='none';document.getElementById('ck-qr').style.display='none';document.getElementById('ck-opcoes').style.display='block';document.getElementById('ck-trocar').style.display='none';document.getElementById('ck-titulo').textContent='Como você prefere pagar?';}
+function ckPix(){clearInterval(ckTimer);document.getElementById('ck-opcoes').style.display='none';document.getElementById('ck-cartao').style.display='none';document.getElementById('ck-qr').style.display='none';const ec=document.getElementById('form-checkout__cardholderEmail');const ep=document.getElementById('ck-email-input');if(ec&&ec.value.trim()&&!ep.value.trim())ep.value=ec.value.trim();document.getElementById('ck-email').style.display='block';document.getElementById('ck-titulo').textContent='Último passo';const t=document.getElementById('ck-trocar');t.style.display='block';t.textContent='Pagar no cartão';}
+function ckTrocar(){if(document.getElementById('ck-cartao').style.display==='block'){ckPix();}else{document.getElementById('ck-email').style.display='none';ckCartao();}}
 
 async function ckGerarPix(){
   const campo=document.getElementById('ck-email-input');
@@ -173,8 +173,6 @@ async function ckGerarPix(){
   // Corrige o erro de digitação mais comum: gmail.con, hotmail.con, etc.
   email=email.replace(/@(gmeil|gamil|gmial|gmal|gmail|hotmeil|hotmail|outlok|outlook|yahoo|icloud|live)\.(con|cm|com\.br)$/,function(m,d){return '@'+({gmeil:'gmail',gamil:'gmail',gmial:'gmail',gmal:'gmail',hotmeil:'hotmail',outlok:'outlook'}[d]||d)+'.com';});
   campo.value=email;
-  const confirma=document.getElementById('ck-email-confirma').value.trim().toLowerCase();
-  if(email!==confirma){alert('Os e-mails não conferem. Digite o mesmo e-mail nos dois campos.');document.getElementById('ck-email-confirma').focus();return;}
   if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)){alert('Confira seu e-mail: parece que faltou alguma letra. Exemplo: voce@gmail.com');campo.focus();return;}
   const botao=document.querySelector('#ck-email button');
   const textoOriginal=botao.textContent;
@@ -245,10 +243,12 @@ function ckEscolherParcela(n){
   sel.value=String(n);
 }
 async function ckCartao(){
+  clearInterval(ckTimer);document.getElementById('ck-qr').style.display='none';document.getElementById('ck-email').style.display='none';const ep=document.getElementById('ck-email-input');const ec=document.getElementById('form-checkout__cardholderEmail');if(ep&&ep.value.trim()&&ec&&!ec.value.trim())ec.value=ep.value.trim();
   document.getElementById('ck-opcoes').style.display='none';
   document.getElementById('ck-titulo').textContent='Pagar com cartão';
   document.getElementById('ck-cartao').style.display='block';
   document.getElementById('ck-cartao-erro').style.display='none';
+  const t=document.getElementById('ck-trocar');t.style.display='block';t.textContent='Pagar no Pix';
   ckMontarParcelas();
   try{
     if(!ckPublicKey){const c=await (await fetch('/config')).json();ckPublicKey=c.public_key;}
@@ -283,8 +283,6 @@ async function ckCartao(){
         const campoEmail=document.getElementById('form-checkout__cardholderEmail');
         let email=campoEmail.value.trim().toLowerCase();
         email=ckCorrigeEmail(email);campoEmail.value=email;
-        const confirma=document.getElementById('ck-cartao-email-confirma').value.trim().toLowerCase();
-        if(email!==confirma){ckErroCartao('Os e-mails não conferem. Digite o mesmo e-mail nos dois campos.');return;}
         if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)){ckErroCartao('Confira seu e-mail: parece que faltou alguma letra. Exemplo: voce@gmail.com');return;}
         const dados=ckCardForm.getCardFormData();
         if(!dados.token){ckErroCartao('Confira os dados do cartão e tente de novo.');return;}
