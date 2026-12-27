@@ -187,6 +187,7 @@ class H(BaseHTTPRequestHandler):
                 "payer": {"email": email},
                 "external_reference": token,
                 "notification_url": f"{BASE}/webhook",
+                "statement_descriptor": "FIGSCOMSOM",
             }
             if data.get("issuer_id"): corpo["issuer_id"] = data["issuer_id"]
             if data.get("identification_number"):
