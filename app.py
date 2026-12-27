@@ -98,8 +98,14 @@ def enviar_email_acesso(token, plano):
         print("ERRO EMAIL:", e, flush=True)
 
 class H(BaseHTTPRequestHandler):
+    def cors(self):
+        self.send_header("Access-Control-Allow-Origin","*")
+        self.send_header("Access-Control-Allow-Methods","GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers","Content-Type")
+    def do_OPTIONS(self):
+        self.send_response(204); self.cors(); self.end_headers()
     def send_html(self, html, code=200):
-        b = html.encode(); self.send_response(code)
+        b = html.encode(); self.send_response(code); self.cors()
         self.send_header("Content-Type","text/html; charset=utf-8")
         self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
@@ -119,11 +125,11 @@ class H(BaseHTTPRequestHandler):
             })
             self.send_response(302); self.send_header("Location",pref["init_point"]); self.end_headers()
         elif u.path == "/config":
-            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.send_response(200); self.cors(); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps({"public_key": PUBLIC_KEY}).encode())
         elif u.path == "/status":
             token = q.get("t",[""])[0]
-            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.send_response(200); self.cors(); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps({"pago": pagamento_aprovado(token)}).encode())
         elif u.path == "/entrega":
             token = q.get("t",[""])[0]
@@ -167,7 +173,7 @@ class H(BaseHTTPRequestHandler):
             tx = pay.get("point_of_interaction",{}).get("transaction_data",{})
             if not tx.get("qr_code"):
                 print("ERRO MP:", json.dumps(pay)[:800], flush=True)
-            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.send_response(200); self.cors(); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps({"token":token,"qr_code":tx.get("qr_code"),"qr_base64":tx.get("qr_code_base64")}).encode())
             return
         if urlparse(self.path).path == "/pagar-cartao":
@@ -202,7 +208,7 @@ class H(BaseHTTPRequestHandler):
             if status == "approved":
                 DB.execute("UPDATE pedidos SET pago=1, payment_id=? WHERE token=?",(str(pay.get("id")),token)); DB.commit()
                 enviar_email_acesso(token, plano)
-            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.send_response(200); self.cors(); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps({"token":token,"status":status,"status_detail":detalhe}).encode())
             return
         if urlparse(self.path).path != "/webhook": return self.send_html("ok",404)
