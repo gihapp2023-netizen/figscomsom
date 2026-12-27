@@ -223,7 +223,7 @@ function ckCorrigeEmail(email){return email.replace(/@(gmeil|gamil|gmial|gmal|gm
 function ckMontarParcelas(){
   const preco=parseFloat(ckPrecos[ckPlano]);
   const caixa=document.getElementById('ck-parcelas');
-  const opcoes=[{n:1,t:'1x de R$ '+preco.toFixed(2).replace('.',',')},{n:2,t:'2x de R$ '+(preco/2).toFixed(2).replace('.',',')}];
+  const opcoes=ckPlano==='400'?[{n:1,t:'1x de R$ '+preco.toFixed(2).replace('.',',')}]:[{n:1,t:'1x de R$ '+preco.toFixed(2).replace('.',',')},{n:2,t:'2x de R$ '+(preco/2).toFixed(2).replace('.',',')}];
   caixa.innerHTML='';
   opcoes.forEach(function(o){
     const b=document.createElement('button');b.type='button';b.innerHTML=o.t+'<br><span style="font-size:13px;font-weight:600">sem juros</span>';b.dataset.n=o.n;
@@ -302,7 +302,7 @@ async function ckCartao(){
           if(d.status==='in_process'||d.status==='pending'){
             ckErroCartao('Pagamento em análise pelo banco. Assim que aprovar, o acesso chega no seu e-mail.');
           }else{
-            ckErroCartao('Cartão não aprovado. Confira os dados, tente outro cartão ou pague no Pix.');
+            ckErroCartao('Cartão não aprovado'+(d.status_detail?' ('+d.status_detail+')':'')+'. Confira os dados, tente outro cartão ou pague no Pix.');
           }
         }catch(e){
           ckErroCartao('Esperando resposta do banco... Se a compra não entrar em alguns instantes, tente de novo ou pague no Pix. Antes de tentar outra vez, confira no app do seu cartão se ela já entrou, pra não pagar duas vezes.');
