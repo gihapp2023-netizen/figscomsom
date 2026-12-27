@@ -13,6 +13,7 @@ PLANOS = {
     "15000promo": {"titulo": "Pack 15.000 figurinhas com áudio", "preco": 14.90, "canal": os.environ.get("CANAL_15000",""), "canal2": os.environ.get("CANAL_400","")},
 }
 TOKEN = os.environ["MP_ACCESS_TOKEN"]
+PUBLIC_KEY = os.environ.get("MP_PUBLIC_KEY","")
 BASE = os.environ.get("BASE_URL","http://localhost:8000").rstrip("/")
 DB = sqlite3.connect("pedidos.db", check_same_thread=False)
 DB.execute("CREATE TABLE IF NOT EXISTS pedidos (token TEXT PRIMARY KEY, plano TEXT, payment_id TEXT, pago INTEGER DEFAULT 0)")
@@ -117,6 +118,9 @@ class H(BaseHTTPRequestHandler):
                 "payment_methods":{"excluded_payment_types":[{"id":"ticket"}]},
             })
             self.send_response(302); self.send_header("Location",pref["init_point"]); self.end_headers()
+        elif u.path == "/config":
+            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.wfile.write(json.dumps({"public_key": PUBLIC_KEY}).encode())
         elif u.path == "/status":
             token = q.get("t",[""])[0]
             self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
@@ -166,13 +170,50 @@ class H(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
             self.wfile.write(json.dumps({"token":token,"qr_code":tx.get("qr_code"),"qr_base64":tx.get("qr_code_base64")}).encode())
             return
+        if urlparse(self.path).path == "/pagar-cartao":
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
+            plano = data.get("plano",""); email = (data.get("email") or "").strip().lower()
+            card_token = data.get("token",""); metodo = data.get("payment_method_id","")
+            if plano not in PLANOS or "@" not in email or not card_token or not metodo:
+                return self.send_html(json.dumps({"erro":"dados inválidos"}),400)
+            token = novo_token(plano)
+            DB.execute("INSERT OR REPLACE INTO pedidos (token,plano,email) VALUES (?,?,?)",(token,plano,email)); DB.commit()
+            corpo = {
+                "transaction_amount": PLANOS[plano]["preco"],
+                "token": card_token,
+                "description": PLANOS[plano]["titulo"],
+                "installments": 1,
+                "payment_method_id": metodo,
+                "payer": {"email": email},
+                "external_reference": token,
+                "notification_url": f"{BASE}/webhook",
+            }
+            if data.get("issuer_id"): corpo["issuer_id"] = data["issuer_id"]
+            if data.get("identification_number"):
+                corpo["payer"]["identification"] = {"type": data.get("identification_type") or "CPF", "number": str(data["identification_number"])}
+            try:
+                pay = mp("POST","/v1/payments",corpo)
+            except Exception as e:
+                print("ERRO MP CARTAO:", e, flush=True)
+                return self.send_html(json.dumps({"erro":"Não foi possível processar o cartão agora. Confira os dados ou pague no Pix."}),502)
+            status = pay.get("status"); detalhe = pay.get("status_detail","")
+            print("CARTAO", token, status, detalhe, flush=True)
+            if status == "approved":
+                DB.execute("UPDATE pedidos SET pago=1, payment_id=? WHERE token=?",(str(pay.get("id")),token)); DB.commit()
+                enviar_email_acesso(token, plano)
+            self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers()
+            self.wfile.write(json.dumps({"token":token,"status":status,"status_detail":detalhe}).encode())
+            return
         if urlparse(self.path).path != "/webhook": return self.send_html("ok",404)
         data = json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         pid = (data.get("data") or {}).get("id")
         if pid and data.get("type") == "payment":
             pay = mp("GET", f"/v1/payments/{pid}")
             if pay.get("status") == "approved":
-                DB.execute("UPDATE pedidos SET pago=1, payment_id=? WHERE token=?",(str(pid),pay.get("external_reference"))); DB.commit()
+                ref = pay.get("external_reference") or ""
+                DB.execute("UPDATE pedidos SET pago=1, payment_id=? WHERE token=?",(str(pid),ref)); DB.commit()
+                plano_ref = plano_do_token(ref)
+                if plano_ref: enviar_email_acesso(ref, plano_ref)
         self.send_html("ok")
     def log_message(self,*a): pass
 

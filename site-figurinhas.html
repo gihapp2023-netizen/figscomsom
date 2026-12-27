@@ -116,6 +116,31 @@
     <button onclick="ckCopiar()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px;margin:12px 0 8px">Copiar código Pix</button>
     <p id="ck-aguardando" style="opacity:.85">Aguardando confirmação do pagamento...</p>
   </div>
+
+  <div id="ck-cartao" style="display:none">
+    <div id="ck-cartao-erro"></div>
+    <form id="form-checkout">
+      <label>Número do cartão</label>
+      <div id="form-checkout__cardNumber" class="mp-campo"></div>
+      <div class="linha">
+        <div><label>Validade</label><div id="form-checkout__expirationDate" class="mp-campo"></div></div>
+        <div><label>CVV</label><div id="form-checkout__securityCode" class="mp-campo"></div></div>
+      </div>
+      <label>Nome impresso no cartão</label>
+      <input type="text" id="form-checkout__cardholderName" autocomplete="cc-name">
+      <label>CPF do titular</label>
+      <input type="text" id="form-checkout__identificationNumber" inputmode="numeric" placeholder="Somente números">
+      <select id="form-checkout__identificationType" style="display:none"></select>
+      <select id="form-checkout__issuer" style="display:none"></select>
+      <select id="form-checkout__installments" style="display:none"></select>
+      <label>Seu e-mail (o acesso vai pra ele)</label>
+      <input type="email" id="form-checkout__cardholderEmail" placeholder="voce@exemplo.com">
+      <input type="email" id="ck-cartao-email-confirma" placeholder="Confirme seu e-mail">
+      <button type="submit" id="form-checkout__submit" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px">Pagar</button>
+      <progress value="0" class="progress-bar" style="display:none">Carregando...</progress>
+    </form>
+    <p style="opacity:.7;font-size:13px;margin-top:10px">Pagamento processado pelo Mercado Pago. Nenhum dado do seu cartão fica nesta página.</p>
+  </div>
   <button onclick="ckFechar()" style="width:100%;padding:10px;border:0;background:none;color:#9fd8bb;margin-top:8px">Voltar</button>
  </div>
 </div>
@@ -137,9 +162,9 @@ function ckAbrir(plano){ckPlano=plano;document.getElementById('ck-pack').textCon
 document.querySelectorAll('a[data-plano]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();if(a.dataset.plano==='400'){document.getElementById('upsell').style.display='flex';}else{ckAbrir(a.dataset.plano);}}));
 function upSim(){document.getElementById('upsell').style.display='none';ckAbrir('15000promo');}
 function upNao(){document.getElementById('upsell').style.display='none';ckAbrir('400');}
-function ckFechar(){document.getElementById('checkout').style.display='none';clearInterval(ckTimer);}
+function ckFechar(){document.getElementById('checkout').style.display='none';clearInterval(ckTimer);document.getElementById('ck-cartao').style.display='none';document.getElementById('ck-email').style.display='none';document.getElementById('ck-qr').style.display='none';document.getElementById('ck-opcoes').style.display='block';document.getElementById('ck-titulo').textContent='Como você prefere pagar?';}
 function ckPix(){document.getElementById('ck-opcoes').style.display='none';document.getElementById('ck-email').style.display='block';document.getElementById('ck-titulo').textContent='Último passo';}
-function ckCartao(){window.location='/comprar?plano='+ckPlano;}
+
 async function ckGerarPix(){
   const campo=document.getElementById('ck-email-input');
   let email=campo.value.trim().toLowerCase();
@@ -180,6 +205,89 @@ if('IntersectionObserver' in window){new IntersectionObserver(function(e){if(e[0
 document.addEventListener('touchstart',toca,{once:true});document.addEventListener('click',toca,{once:true});
 v.addEventListener('webkitbeginfullscreen',function(){try{document.webkitExitFullscreen&&document.webkitExitFullscreen();}catch(e){}});
 v.addEventListener('click',toca);})();
+</script>
+
+<style>
+#ck-cartao input,#ck-cartao select{width:100%;padding:13px;border-radius:10px;border:1px solid #2c5f4a;background:#0b1a14;color:#fff;box-sizing:border-box;margin-bottom:10px;font-size:16px}
+#ck-cartao .mp-campo{height:46px;border:1px solid #2c5f4a;border-radius:10px;background:#0b1a14;padding:0 12px;margin-bottom:10px;box-sizing:border-box}
+#ck-cartao .linha{display:flex;gap:10px}
+#ck-cartao .linha>*{flex:1}
+#ck-cartao label{display:block;font-size:13px;opacity:.8;margin:2px 0 4px}
+#ck-cartao-erro{display:none;background:#3a1414;border:1px solid #a33;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+</style>
+
+<script src="https://sdk.mercadopago.com/js/v2"></script>
+<script>
+let ckCardForm=null, ckPublicKey=null;
+const ckPrecos={'400':'9.90','15000':'17.90','15000promo':'14.90'};
+function ckErroCartao(msg){const e=document.getElementById('ck-cartao-erro');e.textContent=msg;e.style.display='block';}
+function ckCorrigeEmail(email){return email.replace(/@(gmeil|gamil|gmial|gmal|gmail|hotmeil|hotmail|outlok|outlook|yahoo|icloud|live)\.(con|cm|com\.br)$/,function(m,d){return '@'+({gmeil:'gmail',gamil:'gmail',gmial:'gmail',gmal:'gmail',hotmeil:'hotma'+'il',outlok:'outlook'}[d]||d)+'.com';});}
+async function ckCartao(){
+  document.getElementById('ck-opcoes').style.display='none';
+  document.getElementById('ck-titulo').textContent='Pagar com cartão';
+  document.getElementById('ck-cartao').style.display='block';
+  document.getElementById('ck-cartao-erro').style.display='none';
+  try{
+    if(!ckPublicKey){const c=await (await fetch('/config')).json();ckPublicKey=c.public_key;}
+  }catch(e){}
+  if(!ckPublicKey||typeof MercadoPago==='undefined'){
+    // Sem a chave configurada, cai pro checkout do Mercado Pago de antes.
+    window.location='/comprar?plano='+ckPlano;return;
+  }
+  if(ckCardForm){try{ckCardForm.unmount();}catch(e){} ckCardForm=null;}
+  const mp=new MercadoPago(ckPublicKey,{locale:'pt-BR'});
+  ckCardForm=mp.cardForm({
+    amount:ckPrecos[ckPlano],
+    iframe:true,
+    form:{
+      id:'form-checkout',
+      cardNumber:{id:'form-checkout__cardNumber',placeholder:'Número do cartão'},
+      expirationDate:{id:'form-checkout__expirationDate',placeholder:'MM/AA'},
+      securityCode:{id:'form-checkout__securityCode',placeholder:'CVV'},
+      cardholderName:{id:'form-checkout__cardholderName',placeholder:'Nome impresso no cartão'},
+      issuer:{id:'form-checkout__issuer',placeholder:'Banco emissor'},
+      installments:{id:'form-checkout__installments',placeholder:'Parcelas'},
+      identificationType:{id:'form-checkout__identificationType',placeholder:'Tipo de documento'},
+      identificationNumber:{id:'form-checkout__identificationNumber',placeholder:'CPF do titular'},
+      cardholderEmail:{id:'form-checkout__cardholderEmail',placeholder:'voce@exemplo.com'}
+    },
+    callbacks:{
+      onFormMounted:function(error){if(error)console.warn('CardForm',error);},
+      onSubmit:async function(event){
+        event.preventDefault();
+        document.getElementById('ck-cartao-erro').style.display='none';
+        const campoEmail=document.getElementById('form-checkout__cardholderEmail');
+        let email=campoEmail.value.trim().toLowerCase();
+        email=ckCorrigeEmail(email);campoEmail.value=email;
+        const confirma=document.getElementById('ck-cartao-email-confirma').value.trim().toLowerCase();
+        if(email!==confirma){ckErroCartao('Os e-mails não conferem. Digite o mesmo e-mail nos dois campos.');return;}
+        if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)){ckErroCartao('Confira seu e-mail: parece que faltou alguma letra. Exemplo: voce@gmail.com');return;}
+        const dados=ckCardForm.getCardFormData();
+        if(!dados.token){ckErroCartao('Confira os dados do cartão e tente de novo.');return;}
+        const botao=document.getElementById('form-checkout__submit');
+        botao.disabled=true;botao.textContent='Processando...';
+        try{
+          const r=await fetch('/pagar-cartao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+            plano:ckPlano,email:email,token:dados.token,payment_method_id:dados.paymentMethodId,
+            issuer_id:dados.issuerId,identification_type:dados.identificationType,
+            identification_number:(dados.identificationNumber||'').replace(/\D/g,'')
+          })});
+          const d=await r.json();
+          if(d.status==='approved'){window.location='/entrega?t='+d.token;return;}
+          if(d.status==='in_process'||d.status==='pending'){
+            ckErroCartao('Pagamento em análise pelo banco. Assim que aprovar, o acesso chega no seu e-mail.');
+          }else{
+            ckErroCartao('Cartão não aprovado. Confira os dados, tente outro cartão ou pague no Pix.');
+          }
+        }catch(e){
+          ckErroCartao('Não foi possível processar agora. Tente de novo em instantes ou pague no Pix.');
+        }
+        botao.disabled=false;botao.textContent='Pagar';
+      },
+      onFetching:function(){return function(){};}
+    }
+  });
+}
 </script>
 </body>
 </html>
