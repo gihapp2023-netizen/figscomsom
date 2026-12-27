@@ -133,7 +133,8 @@
       <select id="form-checkout__identificationType" style="display:none"></select>
       <select id="form-checkout__issuer" style="display:none"></select>
       <label>Parcelas</label>
-      <select id="form-checkout__installments"></select>
+      <div id="ck-parcelas" style="display:flex;gap:8px;margin-bottom:10px"></div>
+      <select id="form-checkout__installments" style="display:none"></select>
       <label>Seu e-mail (o acesso vai pra ele)</label>
       <div style="display:flex;gap:8px"><input type="email" id="form-checkout__cardholderEmail" autocomplete="email" placeholder="voce@exemplo.com" style="flex:1"><button type="button" onclick="ckCopiarEmail('form-checkout__cardholderEmail',this)" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700;height:46px">Copiar</button></div>
       <div style="display:flex;gap:8px"><input type="email" id="ck-cartao-email-confirma" placeholder="Confirme seu e-mail" style="flex:1"><button type="button" onclick="ckColarEmail('form-checkout__cardholderEmail','ck-cartao-email-confirma')" style="padding:0 16px;border:0;border-radius:10px;background:#1e3a2f;color:#9fd8bb;font-weight:700;height:46px">Colar</button></div>
@@ -218,14 +219,36 @@ let ckCardForm=null, ckPublicKey=null;
 const ckPrecos={'400':'9.90','15000':'17.90','15000promo':'14.90'};
 function ckErroCartao(msg){const e=document.getElementById('ck-cartao-erro');e.textContent=msg;e.style.display='block';}
 function ckCorrigeEmail(email){return email.replace(/@(gmeil|gamil|gmial|gmal|gmail|hotmeil|hotmail|outlok|outlook|yahoo|icloud|live)\.(con|cm|com\.br)$/,function(m,d){return '@'+({gmeil:'gmail',gamil:'gmail',gmial:'gmail',gmal:'gmail',hotmeil:'hotma'+'il',outlok:'outlook'}[d]||d)+'.com';});}
+function ckMontarParcelas(){
+  const preco=parseFloat(ckPrecos[ckPlano]);
+  const caixa=document.getElementById('ck-parcelas');
+  const opcoes=[{n:1,t:'1x de R$ '+preco.toFixed(2).replace('.',',')},{n:2,t:'2x de R$ '+(preco/2).toFixed(2).replace('.',',')}];
+  caixa.innerHTML='';
+  opcoes.forEach(function(o){
+    const b=document.createElement('button');b.type='button';b.textContent=o.t+' sem juros';b.dataset.n=o.n;
+    b.style.cssText='flex:1;padding:13px 6px;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer';
+    b.onclick=function(){ckEscolherParcela(o.n);};
+    caixa.appendChild(b);
+  });
+  ckEscolherParcela(1);
+}
+function ckEscolherParcela(n){
+  document.querySelectorAll('#ck-parcelas button').forEach(function(b){
+    const ativo=parseInt(b.dataset.n)===n;
+    b.style.background=ativo?'#25d366':'#0b1a14';
+    b.style.color=ativo?'#06281a':'#9fd8bb';
+    b.style.border=ativo?'2px solid #25d366':'1px solid #2c5f4a';
+  });
+  const sel=document.getElementById('form-checkout__installments');
+  sel.innerHTML='<option value="'+n+'" selected>'+n+'</option>';
+  sel.value=String(n);
+}
 async function ckCartao(){
   document.getElementById('ck-opcoes').style.display='none';
   document.getElementById('ck-titulo').textContent='Pagar com cartão';
   document.getElementById('ck-cartao').style.display='block';
   document.getElementById('ck-cartao-erro').style.display='none';
-  const selP=document.getElementById('form-checkout__installments');
-  const precoP=parseFloat(ckPrecos[ckPlano]);
-  selP.innerHTML='<option value="1">1x de R$ '+precoP.toFixed(2).replace('.',',')+' sem juros</option><option value="2">2x de R$ '+(precoP/2).toFixed(2).replace('.',',')+' sem juros</option>';
+  ckMontarParcelas();
   try{
     if(!ckPublicKey){const c=await (await fetch('/config')).json();ckPublicKey=c.public_key;}
   }catch(e){}
@@ -252,17 +275,7 @@ async function ckCartao(){
     },
     callbacks:{
       onFormMounted:function(error){if(error)console.warn('CardForm',error);},
-      onInstallmentsReceived:function(error,installments){
-        const sel=document.getElementById('form-checkout__installments');
-        if(!sel||!installments||!installments.payerCosts)return;
-        const preco=parseFloat(ckPrecos[ckPlano]);
-        sel.innerHTML='';
-        installments.payerCosts.filter(function(c){return c.installments<=2;}).forEach(function(c){
-          const o=document.createElement('option');o.value=c.installments;
-          o.textContent=c.installments===1?('1x de R$ '+preco.toFixed(2).replace('.',',')+' sem juros'):('2x de R$ '+(preco/2).toFixed(2).replace('.',',')+' sem juros');
-          sel.appendChild(o);
-        });
-      },
+      onInstallmentsReceived:function(error,installments){const atual=document.querySelector('#ck-parcelas button[style*="rgb(37, 211, 102)"]');ckEscolherParcela(atual?parseInt(atual.dataset.n):1);},
       onSubmit:async function(event){
         event.preventDefault();
         document.getElementById('ck-cartao-erro').style.display='none';
@@ -280,7 +293,7 @@ async function ckCartao(){
           const ctrl=new AbortController();const limite=setTimeout(()=>ctrl.abort(),25000);
           const r=await fetch('/pagar-cartao',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
             plano:ckPlano,email:email,token:dados.token,payment_method_id:dados.paymentMethodId,
-            issuer_id:dados.issuerId,installments:dados.installments,identification_type:dados.identificationType,
+            issuer_id:dados.issuerId,installments:(document.querySelector('#ck-parcelas button[style*="rgb(37, 211, 102)"]')||{dataset:{n:'1'}}).dataset.n,identification_type:dados.identificationType,
             identification_number:(dados.identificationNumber||'').replace(/\D/g,'')
           })});
           clearTimeout(limite);const d=await r.json();
