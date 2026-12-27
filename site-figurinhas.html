@@ -267,12 +267,13 @@ async function ckCartao(){
         const botao=document.getElementById('form-checkout__submit');
         botao.disabled=true;botao.textContent='Processando...';
         try{
-          const r=await fetch('/pagar-cartao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          const ctrl=new AbortController();const limite=setTimeout(()=>ctrl.abort(),25000);
+          const r=await fetch('/pagar-cartao',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
             plano:ckPlano,email:email,token:dados.token,payment_method_id:dados.paymentMethodId,
             issuer_id:dados.issuerId,identification_type:dados.identificationType,
             identification_number:(dados.identificationNumber||'').replace(/\D/g,'')
           })});
-          const d=await r.json();
+          clearTimeout(limite);const d=await r.json();
           if(d.status==='approved'){window.location='/entrega?t='+d.token;return;}
           if(d.status==='in_process'||d.status==='pending'){
             ckErroCartao('Pagamento em análise pelo banco. Assim que aprovar, o acesso chega no seu e-mail.');
@@ -280,7 +281,7 @@ async function ckCartao(){
             ckErroCartao('Cartão não aprovado. Confira os dados, tente outro cartão ou pague no Pix.');
           }
         }catch(e){
-          ckErroCartao('Não foi possível processar agora. Tente de novo em instantes ou pague no Pix.');
+          ckErroCartao('O banco demorou pra responder. Confira no app do seu cartão se a compra entrou antes de tentar de novo, ou pague no Pix.');
         }
         botao.disabled=false;botao.textContent='Pagar';
       },

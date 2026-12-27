@@ -29,7 +29,7 @@ def mp(method, path, body=None):
         data=json.dumps(body).encode() if body else None,
         headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json", "X-Idempotency-Key": secrets.token_hex(16)})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"{e.code} {e.read().decode()[:600]}")
