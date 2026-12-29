@@ -153,7 +153,7 @@
 <script>
 let ckPlano=null, ckToken=null, ckCodigo=null, ckTimer=null;
 const ckNomes={'400':'Pack 1.500+ figurinhas com áudio — R$ 9,90','15000':'Pack 15.000 figurinhas com áudio — R$ 17,90','15000promo':'Pack 15.000 figurinhas com áudio — R$ 14,90'};
-function ckAbrir(plano){ckPlano=plano;document.getElementById('ck-pack').textContent=ckNomes[ckPlano];document.getElementById('form-checkout__submit').textContent='Pagar '+ckNomes[ckPlano].split('— ')[1];document.getElementById('checkout').style.display='flex';}
+function ckAbrir(plano){ckPlano=plano;document.getElementById('ck-pack').textContent=ckNomes[ckPlano];document.getElementById('form-checkout__submit').textContent='Pagar';document.getElementById('checkout').style.display='flex';}
 document.querySelectorAll('a[data-plano]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();if(a.dataset.plano==='400'){document.getElementById('upsell').style.display='flex';}else{ckAbrir(a.dataset.plano);}}));
 function upSim(){document.getElementById('upsell').style.display='none';ckAbrir('15000promo');}
 function upNao(){document.getElementById('upsell').style.display='none';ckAbrir('400');}
@@ -215,10 +215,10 @@ function ckCorrigeEmail(email){return email.replace(/@(gmeil|gamil|gmial|gmal|gm
 function ckMontarParcelas(){
   const preco=parseFloat(ckPrecos[ckPlano]);
   const caixa=document.getElementById('ck-parcelas');
-  const opcoes=ckPlano==='400'?[{n:1,t:'1x de R$ '+preco.toFixed(2).replace('.',','),s:'total R$ '+preco.toFixed(2).replace('.',',')}]:[{n:1,t:'1x de R$ '+preco.toFixed(2).replace('.',','),s:'total R$ '+preco.toFixed(2).replace('.',',')},{n:2,t:'2x de R$ '+(preco*1.0967/2).toFixed(2).replace('.',','),s:'total R$ '+(preco*1.0967).toFixed(2).replace('.',',')}];
+  const opcoes=ckPlano==='400'?[{n:1,t:'1x de R$ '+preco.toFixed(2).replace('.',',')}]:[{n:1,t:'1x de R$ '+preco.toFixed(2).replace('.',',')},{n:2,t:'2x de R$ '+(preco*1.0967/2).toFixed(2).replace('.',',')}];
   caixa.innerHTML='';
   opcoes.forEach(function(o){
-    const b=document.createElement('button');b.type='button';b.innerHTML=o.t+'<br><span style="font-size:13px;font-weight:600">'+o.s+'</span>';b.dataset.n=o.n;
+    const b=document.createElement('button');b.type='button';b.textContent=o.t;b.dataset.n=o.n;
     b.style.cssText='flex:1;padding:13px 6px;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer';
     b.onclick=function(){ckEscolherParcela(o.n);};
     caixa.appendChild(b);
@@ -299,7 +299,7 @@ async function ckCartao(){
         }catch(e){
           ckErroCartao('Esperando resposta do banco... Se a compra não entrar em alguns instantes, tente de novo ou pague no Pix. Antes de tentar outra vez, confira no app do seu cartão se ela já entrou, pra não pagar duas vezes.');
         }
-        clearInterval(ckCont);botao.disabled=false;botao.textContent='Pagar '+ckNomes[ckPlano].split('— ')[1];
+        clearInterval(ckCont);botao.disabled=false;botao.textContent='Pagar';
       },
       onFetching:function(){return function(){};}
     }
