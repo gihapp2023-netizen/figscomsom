@@ -106,8 +106,13 @@
   </div>
   <div id="ck-qr" style="display:none;text-align:center">
     <img id="ck-qr-img" style="width:210px;height:210px;background:#fff;border-radius:12px;padding:8px">
-    <button onclick="ckCopiar()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px;margin:12px 0 8px">Copiar código Pix</button>
+    <button id="ck-copiar" onclick="ckCopiar()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px;margin:12px 0 8px">Copiar código Pix</button>
     <p id="ck-aguardando" style="opacity:.85">Aguardando confirmação do pagamento...</p>
+    <div id="ck-pix-recusado" style="display:none;background:#3a1414;border:1px solid #a33;border-radius:12px;padding:14px;margin-top:12px">
+      <p style="margin:0 0 12px">Esse Pix não foi aprovado pelo Mercado Pago e nenhum valor foi cobrado. Você pode pagar no cartão ou gerar um novo Pix.</p>
+      <button onclick="ckCartao()" style="width:100%;padding:14px;border:0;border-radius:12px;background:#25d366;font-weight:700;font-size:16px;margin-bottom:8px">Pagar no cartão</button>
+      <button onclick="ckPix()" style="width:100%;padding:12px;border:0;border-radius:12px;background:#1e3a2f;color:#fff;font-size:15px">Gerar um novo Pix</button>
+    </div>
   </div>
 
   <div id="ck-cartao" style="display:none">
@@ -188,7 +193,8 @@ async function ckGerarPix(){
   document.getElementById('ck-qr').style.display='block';
   document.getElementById('ck-titulo').textContent='Pague com Pix';
   document.getElementById('ck-qr-img').src='data:image/png;base64,'+d.qr_base64;
-  ckTimer=setInterval(async()=>{try{const s=await (await fetch('/status?t='+ckToken)).json();if(s.pago){clearInterval(ckTimer);window.location='/entrega?t='+ckToken;}}catch(e){}},4000);
+  document.getElementById('ck-pix-recusado').style.display='none';document.getElementById('ck-qr-img').style.display='';document.getElementById('ck-copiar').style.display='';document.getElementById('ck-aguardando').style.display='';document.getElementById('ck-aguardando').textContent='Aguardando confirmação do pagamento...';
+  ckTimer=setInterval(async()=>{try{const s=await (await fetch('/status?t='+ckToken)).json();if(s.pago){clearInterval(ckTimer);window.location='/entrega?t='+ckToken;}else if(s.recusado){clearInterval(ckTimer);document.getElementById('ck-titulo').textContent='Pix não aprovado';document.getElementById('ck-qr-img').style.display='none';document.getElementById('ck-copiar').style.display='none';document.getElementById('ck-aguardando').style.display='none';document.getElementById('ck-pix-recusado').style.display='block';}}catch(e){}},4000);
 }
 function ckColarCampo(id,botao){if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(t){if(t){document.getElementById(id).value=t.trim();botao.textContent='Colado';setTimeout(function(){botao.textContent='Colar';},1500);}}).catch(function(){document.getElementById(id).focus();});}else{document.getElementById(id).focus();}}
 function ckCopiarEmail(id,botao){const v=document.getElementById(id).value.trim();if(!v)return;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(function(){botao.textContent='Copiado';setTimeout(function(){botao.textContent='Copiar';},1500);}).catch(function(){});}}

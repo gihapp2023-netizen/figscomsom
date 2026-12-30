@@ -41,7 +41,7 @@ def plano_do_token(token):
     plano = token.split("_",1)[0] if token else ""
     return plano if plano in PLANOS else None
 
-def pagamento_aprovado(token):
+def _estado_pagamento(token):
     """Confirma no Mercado Pago, sem depender do banco local.
 
     No plano gratuito do Render o disco é temporário: quando o serviço
@@ -66,14 +66,36 @@ def pagamento_aprovado(token):
         busca = mp("GET", f"/v1/payments/search?{params}")
     except Exception as e:
         print("ERRO BUSCA MP:", e, flush=True)
-        return False
+        return False, False
+    recusado = False
     for pay in busca.get("results", []):
-        if pay.get("status") == "approved" and abs(float(pay.get("transaction_amount") or 0) - PLANOS[plano]["preco"]) < 0.01:
+        if abs(float(pay.get("transaction_amount") or 0) - PLANOS[plano]["preco"]) >= 0.01:
+            continue
+        if pay.get("status") == "approved":
             DB.execute("INSERT INTO pedidos (token,plano,payment_id,pago) VALUES (?,?,?,1) ON CONFLICT(token) DO UPDATE SET payment_id=excluded.payment_id, pago=1",(token,plano,str(pay.get("id"))))
             DB.commit()
             enviar_email_acesso(token, plano)
-            return True
-    return False
+            return True, False
+        if pay.get("status") in ("rejected", "cancelled"):
+            recusado = True
+    return False, recusado
+
+
+def pagamento_aprovado(token):
+    return _estado_pagamento(token)[0]
+
+
+def status_pagamento(token):
+    """Estado pro checkout: pago, recusado ou aguardando.
+
+    Antes o /status só dizia pago ou não pago, então quem tinha o Pix
+    recusado pelo antifraude do Mercado Pago ficava olhando o QR Code
+    para sempre, sem saber que não foi cobrado nem que podia pagar no
+    cartão. Agora a página recebe o recusado e mostra esse caminho.
+    """
+    pago, recusado = _estado_pagamento(token)
+    return {"pago": pago, "recusado": recusado}
+
 
 
 
@@ -130,7 +152,7 @@ class H(BaseHTTPRequestHandler):
         elif u.path == "/status":
             token = q.get("t",[""])[0]
             self.send_response(200); self.cors(); self.send_header("Content-Type","application/json"); self.end_headers()
-            self.wfile.write(json.dumps({"pago": pagamento_aprovado(token)}).encode())
+            self.wfile.write(json.dumps(status_pagamento(token)).encode())
         elif u.path == "/entrega":
             token = q.get("t",[""])[0]
             plano = plano_do_token(token)
