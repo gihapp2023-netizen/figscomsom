@@ -270,7 +270,7 @@ async function ckCartao(){
     },
     callbacks:{
       onFormMounted:function(error){if(error)console.warn('CardForm',error);},
-      onInstallmentsReceived:function(error,installments){const atual=document.querySelector('#ck-parcelas button[style*="rgb(37, 211, 102)"]');ckEscolherParcela(atual?parseInt(atual.dataset.n):1);},
+      onInstallmentsReceived:function(error,installments){try{if(!error&&installments&&installments.payer_costs){const custos=installments.payer_costs;document.querySelectorAll('#ck-parcelas button').forEach(function(b){const n=parseInt(b.dataset.n);const c=custos.find(function(x){return parseInt(x.installments)===n;});if(c&&c.installment_amount){b.style.display='';b.textContent=n+'x de R$ '+Number(c.installment_amount).toFixed(2).replace('.',',');}else if(n>1){b.style.display='none';}});}}catch(e){}const atual=document.querySelector('#ck-parcelas button[style*="rgb(37, 211, 102)"]');ckEscolherParcela(atual&&atual.style.display!=='none'?parseInt(atual.dataset.n):1);},
       onSubmit:async function(event){
         event.preventDefault();
         document.getElementById('ck-cartao-erro').style.display='none';
