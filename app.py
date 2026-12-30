@@ -53,10 +53,10 @@ def _estado_pagamento(token):
     if row and row[0]:
         p = plano_do_token(token)
         if p: enviar_email_acesso(token, p)
-        return True
+        return True, False
     plano = plano_do_token(token)
     if not plano:
-        return False
+        return False, False
     params = urlencode({
         "sort":"date_created", "criteria":"desc",
         "external_reference": token,
