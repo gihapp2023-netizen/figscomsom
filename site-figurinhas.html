@@ -51,10 +51,10 @@
 
   <div class="card destaque">
     <span class="tag">PACOTE COMPLETO</span>
-    <div class="qtd">15.000 figurinhas</div>
-    <p class="desc">15.000 figurinhas com áudio, pack exclusivo no WhatsApp, acesso após a confirmação do pagamento, sem mensalidade.<br><strong>Resposta pra tudo:</strong> cobrar o caloteiro, responder o ex, zoar no grupo da família.</p>
+    <div class="qtd">15.000+ figurinhas</div>
+    <p class="desc">15.000+ figurinhas com áudio, pack exclusivo no WhatsApp, acesso após a confirmação do pagamento, sem mensalidade.<br><strong>Resposta pra tudo:</strong> cobrar o caloteiro, responder o ex, zoar no grupo da família.</p>
     <div class="preco">R$ 17,90 <small>pagamento único</small></div>
-    <a class="btn" href="/comprar?plano=15000" data-plano="15000">Quero 15.000 figurinhas</a>
+    <a class="btn" href="/comprar?plano=15000" data-plano="15000">Quero 15.000+ figurinhas</a>
   </div>
 
   <div class="card">
@@ -89,7 +89,7 @@
 </div>
 
 <div id="barra-fixa" style="position:fixed;left:0;right:0;bottom:0;z-index:50;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(11,26,20,.92);backdrop-filter:blur(6px)">
- <a href="/comprar?plano=15000" data-plano="15000" style="display:block;max-width:420px;margin:0 auto;text-align:center;padding:15px;border-radius:14px;background:#25d366;color:#06281a;font-weight:800;font-size:17px;text-decoration:none;font-family:system-ui">Quero 15.000 figurinhas — R$ 17,90</a>
+ <a href="/comprar?plano=15000" data-plano="15000" style="display:block;max-width:420px;margin:0 auto;text-align:center;padding:15px;border-radius:14px;background:#25d366;color:#06281a;font-weight:800;font-size:17px;text-decoration:none;font-family:system-ui">Quero 15.000+ figurinhas — R$ 17,90</a>
 </div>
 <div id="checkout" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:99;align-items:center;justify-content:center;padding:16px">
  <div style="background:#10241c;color:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px;font-family:system-ui;max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box">
@@ -148,7 +148,7 @@
  <div style="background:#111b21;border:2px solid #25d366;border-radius:20px;padding:26px 22px;max-width:420px;width:100%;text-align:center">
   <p style="color:#25d366;font-weight:800;font-size:13px;letter-spacing:1px">UMA OFERTA PARA VOCÊ</p>
   <h3 style="font-size:27px;margin:10px 0">Leve 15 mil figurinhas!</h3>
-  <p style="color:#aebac1">Que tal trocar as 1.500+ figurinhas pelo pacote de <b style="color:#e9edef">15.000 figurinhas com áudio</b> por apenas <b style="color:#e9edef">R$ 4,99 a mais</b>?</p>
+  <p style="color:#aebac1">Que tal trocar as 1.500+ figurinhas pelo pacote de <b style="color:#e9edef">15.000+ figurinhas com áudio</b> por apenas <b style="color:#e9edef">R$ 4,99 a mais</b>?</p>
   <p style="margin:16px 0"><span style="text-decoration:line-through;color:#8696a0;font-size:20px">R$ 17,90</span> <span style="font-size:40px;font-weight:800;color:#25d366">R$ 14,90</span></p>
   <p style="color:#aebac1;font-size:14px;margin-bottom:16px">Pagamento único · Sem mensalidade</p>
   <button onclick="upSim()" style="width:100%;padding:15px;border:0;border-radius:14px;background:#25d366;color:#06281a;font-weight:800;font-size:17px">SIM, QUERO 15 MIL</button>
@@ -157,7 +157,7 @@
 </div>
 <script>
 let ckPlano=null, ckToken=null, ckCodigo=null, ckTimer=null;
-const ckNomes={'400':'Pack 1.500+ figurinhas com áudio — R$ 9,90','15000':'Pack 15.000 figurinhas com áudio — R$ 17,90','15000promo':'Pack 15.000 figurinhas com áudio — R$ 14,90'};
+const ckNomes={'400':'Pack 1.500+ figurinhas com áudio — R$ 9,90','15000':'Pack 15.000+ figurinhas com áudio — R$ 17,90','15000promo':'Pack 15.000+ figurinhas com áudio — R$ 14,90'};
 function ckAbrir(plano){ckPlano=plano;document.getElementById('ck-pack').textContent=ckNomes[ckPlano];document.getElementById('form-checkout__submit').textContent='Pagar';document.getElementById('checkout').style.display='flex';}
 document.querySelectorAll('a[data-plano]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();if(a.dataset.plano==='400'){document.getElementById('upsell').style.display='flex';}else{ckAbrir(a.dataset.plano);}}));
 function upSim(){document.getElementById('upsell').style.display='none';ckAbrir('15000promo');}
